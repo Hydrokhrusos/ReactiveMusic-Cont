@@ -220,6 +220,22 @@ public class ReactiveMusic {
 				queuedToPlayMusic = false;
 			}
 
+			// if the new entry contains the synced partner of our current song, crossfade to it instead of switching songs
+			String syncedPartner = currentSong == null ? null : currentSongpack.syncedPartners.get(currentSong);
+			if (wantsToSwitch && syncedPartner != null && newEntry.songs.contains(syncedPartner)) {
+
+				doDebugLog("doing synced switch to new event: " + newEntry.eventString + " Song name: " + syncedPartner);
+
+				thread.switchToSynced(syncedPartner);
+
+				currentSong = syncedPartner;
+				currentEntry = newEntry;
+				wantsToSwitch = false;
+
+				queuedToStopMusic = false;
+				queuedToPlayMusic = false;
+			}
+
 			// make sure we're fully faded in if we faded out for any reason but this event is valid
 			if (thread.isPlaying() && !wantsToSwitch && fadeOutTicks > 0) {
 				fadeOutTicks--;
@@ -434,7 +450,7 @@ public class ReactiveMusic {
 		if (song != null) {
             doDebugLog("Changing entry: " + newEntry.eventString + " Song name: " + song);
 
-			thread.play(song);
+			thread.play(song, currentSongpack.syncedPartners.get(song));
 		}
 
 		queuedToPlayMusic = false;

@@ -3,7 +3,9 @@ package circuitlord.reactivemusic;
 import circuitlord.reactivemusic.entries.RMRuntimeEntry;
 
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class SongpackZip {
 
@@ -11,6 +13,9 @@ public class SongpackZip {
 
 
     public List<RMRuntimeEntry> runtimeEntries;
+
+    // the valid syncedTracks pairs from the config, in both directions
+    public Map<String, String> syncedPartners = new HashMap<>();
 
 
     public Path path;

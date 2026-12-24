@@ -33,6 +33,15 @@ public class PlayerThread extends Thread {
 	public volatile static String currentSong = null;
 	public volatile static String currentSongChoices = null;
 
+	// the song we load, currentSong can move on to its synced partner while it plays
+	private volatile String startedSong = null;
+
+	// synced partner of startedSong, null if it doesn't have one
+	private volatile String syncedTrack = null;
+
+	// if the synced partner should be heard instead of startedSong
+	public volatile static boolean syncedTrackAudible = false;
+
 	public volatile MusicPackResource currentSongResource = null;
 
 	AdvancedPlayer player;
@@ -64,11 +73,12 @@ public class PlayerThread extends Thread {
 
 				if(queued && currentSong != null) {
 
-					currentSongResource = RMSongpackLoader.getInputStream(ReactiveMusic.currentSongpack.path, "music/" + currentSong + ".mp3", ReactiveMusic.currentSongpack.embedded);
+					currentSongResource = RMSongpackLoader.getInputStream(ReactiveMusic.currentSongpack.path, "music/" + startedSong + ".mp3", ReactiveMusic.currentSongpack.embedded);
 					if(currentSongResource == null || currentSongResource.inputStream == null)
 						continue;
 
-					player = new AdvancedPlayer(currentSongResource.inputStream);
+					// a null device means the default one
+					player = new AdvancedPlayer(currentSongResource.inputStream, createSyncedTrackDevice(syncedTrack));
 					queued = false;
 
 				}
@@ -94,6 +104,17 @@ public class PlayerThread extends Thread {
 
 
 
+	private static AudioDevice createSyncedTrackDevice(String syncedTrack) {
+		if (syncedTrack == null)
+			return null;
+
+		MusicPackResource resource = RMSongpackLoader.getInputStream(ReactiveMusic.currentSongpack.path, "music/" + syncedTrack + ".mp3", ReactiveMusic.currentSongpack.embedded);
+		if (resource == null || resource.inputStream == null)
+			return null;
+
+		return new SyncedTrackAudioDevice(resource);
+	}
+
 	public void resetPlayer() {
 		playing = false;
 
@@ -114,11 +135,22 @@ public class PlayerThread extends Thread {
 		currentSongResource = null;
 	}
 
-	public void play(String song) {
+	public void play(String song, String syncedPartner) {
 		resetPlayer();
 
+		startedSong = song;
+		syncedTrack = syncedPartner;
+		syncedTrackAudible = false;
 		currentSong = song;
 		queued = true;
+	}
+
+	/**
+	 * Crossfades between the playing song and its synced partner, without losing the position.
+	 */
+	public void switchToSynced(String song) {
+		currentSong = song;
+		syncedTrackAudible = song.equals(syncedTrack);
 	}
 
 	public void setGainPercentage(float newGain) {

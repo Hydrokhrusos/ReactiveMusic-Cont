@@ -4,6 +4,8 @@ import circuitlord.reactivemusic.entries.RMRuntimeEntry;
 import circuitlord.reactivemusic.platform.PlatformHelper;
 import org.rm_yaml.snakeyaml.Yaml;
 import org.rm_yaml.snakeyaml.constructor.Constructor;
+import rm_javazoom.jl.decoder.Bitstream;
+import rm_javazoom.jl.decoder.Header;
 
 import java.io.IOException;
 import java.nio.file.*;
@@ -244,6 +246,8 @@ public class RMSongpackLoader {
             }
         }
 
+        verifySyncedTracks(songpackZip);
+
         // Check if all the songs are valid
         for (int i = 0; i < songpackZip.config.entries.length; i++) {
             if (songpackZip.config.entries[i] == null || songpackZip.config.entries[i].songs == null) continue;
@@ -277,6 +281,73 @@ public class RMSongpackLoader {
                     } catch (Exception ignored) {}
                 }
             }
+        }
+    }
+
+    private static void verifySyncedTracks(SongpackZip songpackZip) {
+
+        // null if "syncedTracks:" is in the yaml but left empty
+        if (songpackZip.config.syncedTracks == null) return;
+
+        Set<String> usedSongs = new HashSet<>();
+        for (var entry : songpackZip.config.entries) {
+            if (entry != null && entry.songs != null) {
+                usedSongs.addAll(Arrays.asList(entry.songs));
+            }
+        }
+
+        for (var pair : songpackZip.config.syncedTracks.entrySet()) {
+
+            String first = pair.getKey();
+            String second = pair.getValue();
+            String error = null;
+
+            if (first == null || second == null || first.equals(second)) {
+                error = "it needs two different songs";
+            }
+            else if (songpackZip.syncedPartners.containsKey(first) || songpackZip.syncedPartners.containsKey(second)) {
+                error = "a song can only be in one pair";
+            }
+            else if (!usedSongs.contains(first) || !usedSongs.contains(second)) {
+                error = "no entry plays \"" + (usedSongs.contains(first) ? second : first) + "\"";
+            }
+            else {
+                int firstRate = getSampleRate(songpackZip, first);
+                int secondRate = getSampleRate(songpackZip, second);
+
+                if (firstRate <= 0 || secondRate <= 0) {
+                    error = "failed reading \"" + (firstRate <= 0 ? first : second) + "\"";
+                }
+                else if (firstRate != secondRate) {
+                    error = "sample rates are different (" + firstRate + "Hz and " + secondRate + "Hz)";
+                }
+            }
+
+            if (error != null) {
+                songpackZip.errorString += "Ignoring synced tracks \"" + first + "\" and \"" + second + "\": " + error + "!\n\n";
+                continue;
+            }
+
+            songpackZip.syncedPartners.put(first, second);
+            songpackZip.syncedPartners.put(second, first);
+        }
+    }
+
+    // returns -1 if the song is missing or broken
+    private static int getSampleRate(SongpackZip songpackZip, String song) {
+        var resource = getInputStream(songpackZip.path, "music/" + song + ".mp3", songpackZip.embedded);
+        if (resource == null || resource.inputStream == null) return -1;
+
+        try {
+            Header header = new Bitstream(resource.inputStream).readFrame();
+            return header == null ? -1 : header.frequency();
+        } catch (Exception e) {
+            ReactiveMusic.LOGGER.error("Failed reading sample rate of " + song + ": " + e);
+            return -1;
+        } finally {
+            try {
+                resource.close();
+            } catch (Exception ignored) {}
         }
     }
 

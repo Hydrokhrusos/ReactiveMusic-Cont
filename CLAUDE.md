@@ -185,4 +185,5 @@ After building and installing, verify in-game:
 - Fishing, underwater, weather (rain/snow/storm) events trigger
 - `/reactivemusic blacklistDimension`, `toggleSoundEventLogging`, `toggleLogging`, `logBlockCounter` work
 - Jukebox / music disc ducking works
+- `syncedTracks` pairs crossfade in place when the entry taking over has the other version, and back again
 - Existing `ReactiveMusic.json5` config loads without error

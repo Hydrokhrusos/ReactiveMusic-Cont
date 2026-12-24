@@ -102,6 +102,40 @@ You can also combine multiple events for more specific songs, or do an "OR" cond
 
 <br><br>
 
+## Synced Tracks
+
+If you have two versions of the same song (e.g. a calm one and a battle one), you can pair them up so the mod crossfades between them at the same position, instead of stopping one and starting the other from the beginning.
+
+Add a `syncedTracks` section at the top level of your `ReactiveMusic.yaml` (next to `name` and `entries`) with the pairs, then use both songs in your entries like normal:
+
+```
+syncedTracks:
+  "ForTheKing": "ForTheKing_Battle"
+
+entries:
+  - events: [ "NEARBY_MOBS" ]
+    songs:
+      - "ForTheKing_Battle"
+
+  - events: [ "DAY" ]
+    songs:
+      - "ForTheKing"
+```
+
+Here, if `ForTheKing` is playing and a monster comes close, it crossfades to `ForTheKing_Battle`. Once `NEARBY_MOBS` isn't valid anymore, it crossfades back.
+
+- This works with any events, not just combat ones, and the order inside a pair doesn't matter.
+- The crossfade only happens if the entry taking over has the other version of the song that's currently playing. Otherwise the music switches like normal.
+- It happens right away, regardless of `musicSwitchSpeed`, `musicDelayLength` and the `forceStop`/`forceStart` options.
+- A song can only be in one pair, and both songs have to be used by an entry.
+
+For the two versions to line up:
+- They need the same tempo, structure and length.
+- They need the same sample rate (e.g. both 44100Hz), otherwise the pair is ignored.
+- Export both with the same program and mp3 settings, since different encoders add different amounts of silence at the start.
+
+<br><br>
+
 ## Events (SongpackEventTypes)
 
 This lists all the available songpack events you have available.
